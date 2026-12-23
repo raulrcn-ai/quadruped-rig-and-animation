@@ -1,0 +1,85 @@
+{
+  "cycle": 18,
+  "speed": 0.13,
+  "ground_px": 3.0,
+  "body_offset": -0.02,
+  "legs": {
+    "front": {
+      "marks": ["elbow", "carpus", "frontball", "fronttoe"],
+      "touch": 3,
+      "lift": 8.3,
+      "stance_mid": [5.5, -0.455],
+      "hoof": [[3, -3], [4, 0], [6.5, 0], [7, 2], [8, 14], [8.3, 22]],
+      "coffin": [[0, -10], [0.15, 8], [0.5, 15], [0.85, 6], [1, 0]],
+      "scapula": [0, 9, 8.3],
+      "phases": {
+        "touch": 3,
+        "settle": 4,
+        "stance": 6,
+        "heel_up": 7,
+        "tip_off": 8,
+        "mid_swing": 12,
+        "landing": 1
+      }
+    },
+    "hind": {
+      "marks": ["knee", "hock", "hindball", "hindtoe"],
+      "touch": 10,
+      "lift": 16.6,
+      "stance_mid": [13, 0.749],
+      "touch_lead": [7, 3, 1.5],
+      "hoof": [[10, -1], [12, 0], [14.5, 0], [15, 2], [16, 14], [16.6, 26]],
+      "coffin": [[0, -5], [0.15, 14], [0.4, 28], [0.6, 24], [0.85, 8], [1, 0]],
+      "phases": {
+        "touch": 10,
+        "settle": 12,
+        "stance": 13,
+        "heel_up": 15,
+        "tip_off": 16,
+        "mid_swing": 4,
+        "landing": 8
+      }
+    }
+  },
+  "table": {
+    "elbow": [60, 165, "ESTIMATED", "jog of a Quarter Horse (105-160), +5; a trot folds more"],
+    "carpus": [60, 190, "ESTIMATED", "jog 120-180; a trot folds more (marks 88)"],
+    "fetlock": [-65, 75, "ESTIMATED", "jog 228 palmar = 48 dorsal; a trot sinks more; flexion widened to a high-certainty mark"],
+    "coffin": [-45, 45, "ESTIMATED", "deduced"],
+    "shoulder": [80, 150, "ESTIMATED", "deduced"],
+    "stifle": [70, 165, "ESTIMATED", "jog 130-160, +5; a trot folds more"],
+    "hock": [70, 172, "ESTIMATED", "jog 127-167, +5; a trot folds more"]
+  },
+  "limits": {
+    "curl_deg": 5,
+    "gap_mm": 7.5,
+    "flipped_pct": 0.5,
+    "crushed_pct": 1.0
+  },
+  "keys": [1, 3, 4, 6, 7, 8],
+  "head_from_marks": "head",
+  "sway": [[1, 0.008, 5.5]],
+  "waves": {
+    "pelvis": [["y", 1, 2.5, 4], ["yaw", 1, 2.5, 17.5], ["x", 2, 1.0, 9.5]],
+    "spine1": [["yaw", 1, 0.7, 8.5]],
+    "spine2": [["yaw", 1, 0.7, 8.5]],
+    "chest": [["yaw", 1, 1.2, 8.5], ["y", 1, 1.2, 5.5]],
+    "neck1": [["yaw", 1, 1.4, 17.5], ["x", 2, 1.0, 6.5]],
+    "neck2": [["yaw", 1, 1.0, 17.5], ["x", 2, 0.8, 7]],
+    "ear": [["x", 2, 3, 7.5]]
+  },
+  "tail": {
+    "bones": ["tail1", "tail2", "tail3", "tail4", "tail5", "tail6", "tail7", "tail8"],
+    "carriage": [-12, -20, -30, -45, -56, -62, -66, -72],
+    "up": [3, 13],
+    "side": [3, 13],
+    "lag": 2.2
+  },
+  "polish": {
+    "smooth": 0.4,
+    "tol_m": 0.0015,
+    "tol_deg": 0.6,
+    "air_tol": 4,
+    "clear_m": 0.012
+  }
+}

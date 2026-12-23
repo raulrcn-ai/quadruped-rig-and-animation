@@ -1,0 +1,83 @@
+{
+ "hip": "../<character>_rig_v001.hip",
+ "rig_node": "/obj/fox/OUT_rig",
+ "H": 0.4,
+ "stance_gap": 0.00182,
+ "range_table": "range_of_motion.json",
+ "contract": "rig_contract.json",
+ "body": {
+  "C_cog_ctrl_t": [0, -0.01, 0]
+ },
+ "paws": {
+  "L_front": {
+   "side": "L",
+   "kind": "front",
+   "swing_curl": 64,
+   "curl_source": "reference mark f65, high certainty",
+   "joints": ["L_elbow", "L_carpus", "L_frontball", "L_fronttoe"],
+   "chain": ["L_shoulder", "L_elbow", "L_carpus", "L_frontball"],
+   "ik_hook": "L_frontfootHook_ctrl",
+   "controls": {
+    "paw_t": "L_frontfootAnkle_ik_t",
+    "paw_r": "L_frontfootAnkle_ik_r",
+    "heel": "L_frontfootHeel_ctrl_r",
+    "ball": "L_frontfootBall_ctrl_r",
+    "tip": "L_frontfootToeTip_ctrl_r",
+    "toes": "L_frontfootBallRot_ctrl_r",
+    "root": "L_frontlegRoot_ik_t"
+   }
+  },
+  "R_front": {
+   "side": "R",
+   "kind": "front",
+   "swing_curl": 64,
+   "curl_source": "mirror of L",
+   "joints": ["R_elbow", "R_carpus", "R_frontball", "R_fronttoe"],
+   "chain": ["R_shoulder", "R_elbow", "R_carpus", "R_frontball"],
+   "ik_hook": "R_frontfootHook_ctrl",
+   "controls": {
+    "paw_t": "R_frontfootAnkle_ik_t",
+    "paw_r": "R_frontfootAnkle_ik_r",
+    "heel": "R_frontfootHeel_ctrl_r",
+    "ball": "R_frontfootBall_ctrl_r",
+    "tip": "R_frontfootToeTip_ctrl_r",
+    "toes": "R_frontfootBallRot_ctrl_r",
+    "root": "R_frontlegRoot_ik_t"
+   }
+  },
+  "L_hind": {
+   "side": "L",
+   "kind": "hind",
+   "swing_curl": 65.7,
+   "curl_source": "quadrupeds.md, 25 deg plantar from the metatarsus line (ESTIMATED)",
+   "joints": ["L_knee", "L_hock", "L_hindball", "L_hindtoe"],
+   "chain": ["L_hip", "L_knee", "L_hock", "L_hindball"],
+   "ik_hook": "L_hindfootHook_ctrl",
+   "controls": {
+    "paw_t": "L_hindfootAnkle_ik_t",
+    "paw_r": "L_hindfootAnkle_ik_r",
+    "heel": "L_hindfootHeel_ctrl_r",
+    "ball": "L_hindfootBall_ctrl_r",
+    "tip": "L_hindfootToeTip_ctrl_r",
+    "toes": "L_hindfootBallRot_ctrl_r"
+   }
+  },
+  "R_hind": {
+   "side": "R",
+   "kind": "hind",
+   "swing_curl": 65.7,
+   "curl_source": "mirror of L",
+   "joints": ["R_knee", "R_hock", "R_hindball", "R_hindtoe"],
+   "chain": ["R_hip", "R_knee", "R_hock", "R_hindball"],
+   "ik_hook": "R_hindfootHook_ctrl",
+   "controls": {
+    "paw_t": "R_hindfootAnkle_ik_t",
+    "paw_r": "R_hindfootAnkle_ik_r",
+    "heel": "R_hindfootHeel_ctrl_r",
+    "ball": "R_hindfootBall_ctrl_r",
+    "tip": "R_hindfootToeTip_ctrl_r",
+    "toes": "R_hindfootBallRot_ctrl_r"
+   }
+  }
+ }
+}

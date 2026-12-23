@@ -1,0 +1,33 @@
+# Joint table of a quadruped: name | parent | x y z | source.   Copy it, replace every "?", keep the names and the order.
+# Metres, +Z forward, +X = the character's left, floor y = 0. Left side and center only: the right side is mirrored.
+# The last column says where each joint goes; replace it with what you measured, and write ESTIMATED when it was not measured.
+# H = height at the withers. Check: hython scripts/houdini/prep_model.py model.json --joints joints.txt
+root | | 0 0 ? | on the floor, middle of the four supports
+pelvis | root | 0 ? ? | midline, between the sacrum and the hips, about 0.07 H in from the end of the trunk
+spine1 | pelvis | 0 ? ? | midline, upper third of the trunk; spine1 to spine3 divide pelvis-chest in equal parts
+spine2 | spine1 | 0 ? ? |
+spine3 | spine2 | 0 ? ? |
+chest | spine3 | 0 ? ? | midline, between the shoulder blades
+neck1 | chest | 0 ? ? | base of the neck
+neck2 | neck1 | 0 ? ? | middle of the neck
+head | neck2 | 0 ? ? | where the neck meets the skull: behind the skull, below the bases of the ears
+head_end | head | 0 ? ? | tip of the nose, about 0.03 H inside
+jaw | head | 0 ? ? | jaw joint: below and behind the eye, on the tooth line extended backward
+jaw_end | jaw | 0 ? ? | chin, inside
+L_ear1 | head | ? ? ? | root of the ear, inside the skull
+L_ear2 | L_ear1 | ? ? ? | middle of the ear, middle of the thickness of the flap
+L_ear3 | L_ear2 | ? ? ? | upper third, middle of the thickness
+L_ear_end | L_ear3 | ? ? ? | tip of the ear
+L_scapula | chest | ? ? ? | top of the shoulder blade, near the back line, about 0.1 H under the skin of the withers
+L_shoulder | L_scapula | ? ? ? | just behind the point of the shoulder; the angle scapula-humerus of the species (dog 90-120)
+L_elbow | L_shoulder | ? ? ? | axis of the forearm (centers of its slices), about 0.05 H ahead of the point of the elbow
+L_carpus | L_elbow | ? ? ? | center of the leg at the wrist bump
+L_frontball | L_carpus | ? ? ? | base of the toes (MCP), on the bone and not on the pad
+L_fronttoe | L_frontball | ? ? ? | claw tips of the middle digits, on the floor (the builder moves it onto the digit line)
+L_hip | pelvis | ? ? ? | over the mass of the thigh, higher than the elbow; the knee then opens to the angle of the species
+L_knee | L_hip | ? ? ? | top of the front edge of the shank, about 0.06 H behind the front skin
+L_hock | L_knee | ? ? ? | about 0.05 H ahead of the point of the hock, center of the slice
+L_hindball | L_hock | ? ? ? | base of the toes (MTP), on the bone
+L_hindtoe | L_hindball | ? ? ? | claw tips of the middle digits, on the floor
+# tail_line | number of joints | z y, z y, ... = points along the middle of the tail, from the root (inside the rump) to the tip
+tail_line | 7 | ? ?, ? ?, ? ?

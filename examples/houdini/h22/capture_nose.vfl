@@ -1,0 +1,102 @@
+// ---- Example from the quadruped-rig-and-animation skill (examples/houdini/h22) ----
+// Written for Houdini 22.0.466.
+// Workflow step: 7 (Face). Does: nose weight on nose_tip: zero at the pivot, full in front, falloff around the tip, only above the mouth line.
+// Where it goes: Attribute Wrangle on points, after the lip and the eyelids; input 2 = skeleton.
+// Change for a new character: joints nose and nose_tip; parms frontFull, fullRadius, zeroRadius, mouthTransition, sideLine.
+// Index of the examples: examples/houdini/h22/README.md. The original comment follows.
+// ----
+// Nose weight (nose_tip): the "nose" control (pivot at the end of the nasal bone) carries the skin joint
+// "nose_tip" (center of the nose leather). Runs on Points, on the unpacked capture attributes, after the lip and the
+// eyelids; input 2 = skeleton.
+//   - along the snout: zero at the pivot (z of nose) and full "frontFull" meters in front of it;
+//   - around the tip: full up to "fullRadius" from nose_tip, zero from "zeroRadius" on (the sides of the snout
+//     stay with the head);
+//   - lower lip and mouth: only above the mouth line ("sideLine", the same as the lip's), with "mouthTransition";
+//   - what already belongs to the lip controls (f@lipWeight) does not change: the nose takes only from the rest;
+//   - the nose weight replaces the automatic one in the same proportion. Pieces (teeth...) do not follow the nose.
+// The weight the automatic capture gave to nose and nose_tip goes to the head; nose gets no skin (it is only a control).
+
+float frontFull = chf("frontFull");
+float fullRadius = chf("fullRadius");
+float zeroRadius = chf("zeroRadius");
+
+string paths[] = detail(0, "boneCapture_pCaptPath");
+int headIndex = -1;
+int noseIndex = -1;
+int tipIndex = -1;
+foreach (int index_; string path; paths) {
+    string joint = re_replace(".*/", "", path);
+    if (joint == "head") headIndex = index_;
+    if (joint == "nose") noseIndex = index_;
+    if (joint == "nose_tip") tipIndex = index_;
+}
+
+int indices[] = i[]@boneCapture_index;
+float weights[] = f[]@boneCapture_data;
+string piece = prim(0, "name", pointprims(0, @ptnum)[0]);
+
+// 1. removes the automatic weight from nose and nose_tip (it goes to the head)
+float removedWeight = 0;
+foreach (int k; int index_; indices) {
+    if (index_ == noseIndex || index_ == tipIndex) {
+        removedWeight += weights[k];
+        weights[k] = 0;
+    }
+}
+if (removedWeight > 0) {
+    int onHead = find(indices, headIndex);
+    if (onHead < 0) {
+        append(indices, headIndex);
+        append(weights, 0);
+        onHead = len(indices) - 1;
+    }
+    weights[onHead] += removedWeight;
+}
+
+// 2. nose weight by region
+float noseWeight = 0;
+if (piece == "body") {
+    vector pivot = point(1, "P", nametopoint(1, "nose"));
+    vector tip = point(1, "P", nametopoint(1, "nose_tip"));
+    float atFront = smooth(pivot.z, pivot.z + frontFull, @P.z);
+    float near = 1.0 - smooth(fullRadius, zeroRadius, length(@P - tip));
+    // mouth line from the side at the z of the point (before and after the pairs, the first and the last value)
+    string linePairs[] = split(chs("sideLine"));
+    float lineZ[] = {};
+    float lineY[] = {};
+    for (int k = 0; k + 1 < len(linePairs); k += 2) {
+        append(lineZ, atof(linePairs[k]));
+        append(lineY, atof(linePairs[k + 1]));
+    }
+    float mouthHeight = lineY[0];
+    if (@P.z >= lineZ[len(lineZ) - 1]) mouthHeight = lineY[len(lineY) - 1];
+    else {
+        for (int k = 0; k + 1 < len(lineZ); k++) {
+            if (@P.z >= lineZ[k] && @P.z < lineZ[k + 1]) mouthHeight = fit(@P.z, lineZ[k], lineZ[k + 1], lineY[k], lineY[k + 1]);
+        }
+    }
+    float aboveMouth = smooth(-chf("mouthTransition"), 0, @P.y - mouthHeight);
+    float free = 1.0 - f@lipWeight;   // what does not belong to the lip
+    noseWeight = atFront * near * aboveMouth * free;
+}
+
+if (noseWeight > 0) {
+    // scales only the weights that are not the lip's: the nose takes the place of the automatic one
+    float lipWeightHere = f@lipWeight;
+    float scale = (1.0 - lipWeightHere - noseWeight) / max(1.0 - lipWeightHere, 1e-6);
+    foreach (int k; int index_; indices) {
+        string joint = re_replace(".*/", "", paths[index_]);
+        if (match("[LR]_upperLip*", joint)) continue;
+        weights[k] *= scale;
+    }
+    int inList = find(indices, tipIndex);
+    if (inList < 0) {
+        append(indices, tipIndex);
+        append(weights, noseWeight);
+    } else {
+        weights[inList] += noseWeight;
+    }
+}
+f@noseWeight = noseWeight;
+i[]@boneCapture_index = indices;
+f[]@boneCapture_data = weights;

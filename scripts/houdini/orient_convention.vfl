@@ -1,0 +1,112 @@
+// Joint orientation by the convention of the SideFX Electra skeleton:
+//   X aims at the child joint.
+//   Z is the hinge axis: the normal of the limb plane, the same on every joint
+//     of a chain, so knee, elbow and finger curls are one rotation about Z.
+//   Y = Z x X.
+// The right side is the behaviour mirror of the left: R rows = -mirror(L rows),
+// so the same rotation values give mirrored motion.
+
+vector jp(string n) { return point(0, "P", findattribval(0, "point", "name", n)); }
+
+matrix3 frame(vector aim; vector hinge) {
+    vector x = normalize(aim);
+    vector z = normalize(hinge - dot(hinge, x) * x);
+    vector y = cross(z, x);
+    return set(x, y, z);
+}
+
+void put(string n; matrix3 m) {
+    setpointattrib(0, "transform", findattribval(0, "point", "name", n), m);
+}
+
+matrix3 mirror_rows(matrix3 m) {
+    // -mirror(row) with mirror = negate X  ->  (x, -y, -z) for each row
+    vector r0 = set(getcomp(m, 0, 0), -getcomp(m, 0, 1), -getcomp(m, 0, 2));
+    vector r1 = set(getcomp(m, 1, 0), -getcomp(m, 1, 1), -getcomp(m, 1, 2));
+    vector r2 = set(getcomp(m, 2, 0), -getcomp(m, 2, 1), -getcomp(m, 2, 2));
+    return set(r0, r1, r2);
+}
+
+// --- centre: spine flexes forward, so Z = aim x forward is lateral ---------
+vector fwd = {0, 0, 1};
+string spine[] = {"hips", "spine1", "spine2", "chest", "neck", "head", "head_end"};
+for (int i = 0; i < len(spine) - 1; i++)
+    put(spine[i], frame(jp(spine[i + 1]) - jp(spine[i]), cross(jp(spine[i + 1]) - jp(spine[i]), fwd)));
+put("head_end", frame(jp("head_end") - jp("head"), cross(jp("head_end") - jp("head"), fwd)));
+
+// --- left side -------------------------------------------------------------
+string L[];
+matrix3 M[];
+// Leg: one plane through hip, knee, ankle.
+vector hip = jp("L_hip"), knee = jp("L_knee"), ank = jp("L_ankle");
+vector leg_n = normalize(cross(knee - hip, ank - knee));
+append(L, "L_hip");   append(M, frame(knee - hip, leg_n));
+append(L, "L_knee");  append(M, frame(ank - knee, leg_n));
+append(L, "L_ankle"); append(M, frame(jp("L_toe") - ank, leg_n));
+// The ball aims at the centre of the toe bases (its children).
+vector toe_c = (jp("L_toe1_01") + jp("L_toe2_01") + jp("L_toe3_01") + jp("L_toe4_01") + jp("L_toe5_01")) / 5;
+append(L, "L_toe");   append(M, frame(toe_c - jp("L_toe"), leg_n));
+// Arm: one plane through shoulder, elbow, wrist. Clavicle: Z up, as Electra.
+vector sh = jp("L_shoulder"), el = jp("L_elbow"), wr = jp("L_wrist");
+vector arm_n = normalize(cross(el - sh, wr - el));
+append(L, "L_clavicle"); append(M, frame(sh - jp("L_clavicle"), {0, 1, 0}));
+append(L, "L_shoulder"); append(M, frame(el - sh, arm_n));
+append(L, "L_elbow");    append(M, frame(wr - el, arm_n));
+// Hand and fingers: flex toward the palm, so Z = aim x palm normal.
+vector across = normalize(jp("L_index1") - jp("L_pinky1"));
+vector hand_dir = normalize(jp("L_middle1") - wr);
+vector palm_n = normalize(cross(hand_dir, across));          // out of the palm
+append(L, "L_wrist"); append(M, frame(hand_dir, cross(hand_dir, palm_n)));
+// Each digit is made coplanar (as CoplanarJointOrient does): a plane through
+// its base and tip whose normal is the hinge, and the middle joints are
+// projected onto it. hinge = (tip - base) x flex direction, so Y is the flex
+// direction and +Z curls every digit. Fingers flex toward the palm normal.
+// The thumb is turned ~90 deg: it flexes across the palm, toward a point in
+// front of the base of the little finger.
+string L_moved[];
+vector P_moved[];
+vector thumb_target = jp("L_pinky1") + palm_n * 0.025;
+string digits[] = {"index", "middle", "ring", "pinky", "thumb"};
+foreach (string f; digits) {
+    string c[] = array("L_" + f + "1", "L_" + f + "2", "L_" + f + "3", "L_" + f + "_end");
+    vector p[] = array(jp(c[0]), jp(c[1]), jp(c[2]), jp(c[3]));
+    vector span = p[3] - p[0];
+    vector flex = f == "thumb" ? normalize(thumb_target - p[1]) : palm_n;
+    vector hinge = cross(span, flex);
+    hinge = normalize(hinge - dot(hinge, normalize(span)) * normalize(span));
+    for (int i = 1; i < 3; i++) {
+        p[i] -= dot(p[i] - p[0], hinge) * hinge;
+        append(L_moved, c[i]); append(P_moved, p[i]);
+    }
+    for (int i = 0; i < 3; i++) {
+        append(L, c[i]); append(M, frame(p[i + 1] - p[i], hinge));
+    }
+    append(L, c[3]); append(M, frame(p[3] - p[2], hinge));
+}
+
+// Toes: coplanar like the fingers; they flex toward the sole, so Y points
+// down and +Z curls them.
+string toenames[] = {"toe1", "toe2", "toe3", "toe4", "toe5"};
+foreach (string t; toenames) {
+    string c[] = array("L_" + t + "_01", "L_" + t + "_02", "L_" + t + "_end");
+    vector p[] = array(jp(c[0]), jp(c[1]), jp(c[2]));
+    vector span = p[2] - p[0];
+    vector hinge = cross(span, {0, -1, 0});
+    hinge = normalize(hinge - dot(hinge, normalize(span)) * normalize(span));
+    p[1] -= dot(p[1] - p[0], hinge) * hinge;
+    append(L_moved, c[1]); append(P_moved, p[1]);
+    append(L, c[0]); append(M, frame(p[1] - p[0], hinge));
+    append(L, c[1]); append(M, frame(p[2] - p[1], hinge));
+    append(L, c[2]); append(M, frame(p[2] - p[1], hinge));
+}
+
+for (int i = 0; i < len(L); i++) {
+    put(L[i], M[i]);
+    put("R_" + L[i][2:], mirror_rows(M[i]));
+}
+for (int i = 0; i < len(L_moved); i++) {
+    vector q = P_moved[i];
+    setpointattrib(0, "P", findattribval(0, "point", "name", L_moved[i]), q);
+    q.x = -q.x;
+    setpointattrib(0, "P", findattribval(0, "point", "name", "R_" + L_moved[i][2:]), q);
+}

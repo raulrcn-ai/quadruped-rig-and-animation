@@ -1,0 +1,10 @@
+{
+ "name": "animal",
+ "file": "raw/animal.fbx",
+ "H": 0.50,
+ "turn": null,
+ "scale": null,
+ "tilt": [0, 0],
+ "claws_touch": false,
+ "pads_snap": true
+}

@@ -1,0 +1,70 @@
+// ---- Example from the quadruped-rig-and-animation skill (examples/houdini/h22) ----
+// Written for Houdini 22.0.466.
+// Workflow step: 7 (Face). Does: jaw weight (f@jawWeight) from the mouth line measured at rest and from the jaw outline.
+// Where it goes: Attribute Wrangle on points on the skin, before the piece fix (capture_pieces.vfl uses jawWeight).
+// Change for a new character: parms sideLine and frontLine (from mouth_gap.py), jawOutline, transition, widenBack, falloff.
+// Index of the examples: examples/houdini/h22/README.md. The original comment follows.
+// ----
+// Jaw weight (f@jawWeight) of the skin: mouth line on top, jaw outline below and behind.
+// Mouth line: a jawWeight without it took the front of the upper lip, which moved with the jaw. The line is the
+// middle of the gap between the lips measured at rest (mouth_gap.py):
+//   "sideLine"  = "z y" pairs seen from the side (from the mouth corner forward);
+//   "frontLine" = "x y" pairs seen from the front.
+// Below the line = jaw, above = head, with "transition" meters of blend; behind the mouth corner the blend
+// widens "widenBack" meters per meter (near the joint the skin cannot have a step).
+// Jaw outline: without it the weight went from 0 to 1 within 1 cm under the jaw angle and the throat made
+// a step (edge stretched 6x with the mouth closed). "jawOutline" = "z y" pairs seen from the side: joint
+// (TMJ), jaw angle and chin (back edge of the ramus and lower edge of the body). Inside the outline = 1; outside,
+// the weight falls to zero at "falloff" meters of distance.
+// f@jawWeight = the smaller of the two. Pieces (teeth, gums, eyes) do not change. Runs on points.
+int primsOfPoint[] = pointprims(0, @ptnum);
+if (prim(0, "name", primsOfPoint[0]) == "body") {
+    string sidePairs[] = split(chs("sideLine"));
+    string frontPairs[] = split(chs("frontLine"));
+    string outlinePairs[] = split(chs("jawOutline"));
+    // line seen from the side: interpolation in z
+    float sideZ[] = {};
+    float sideY[] = {};
+    for (int k = 0; k + 1 < len(sidePairs); k += 2) { append(sideZ, atof(sidePairs[k])); append(sideY, atof(sidePairs[k + 1])); }
+    float frontX[] = {};
+    float frontY[] = {};
+    for (int k = 0; k + 1 < len(frontPairs); k += 2) { append(frontX, atof(frontPairs[k])); append(frontY, atof(frontPairs[k + 1])); }
+    float zClamped = clamp(v@P.z, sideZ[0], sideZ[-1]);
+    float lineFromSide = sideY[0];
+    for (int k = 0; k + 1 < len(sideZ); k++) {
+        if (zClamped >= sideZ[k] && zClamped <= sideZ[k + 1])
+            lineFromSide = fit(zClamped, sideZ[k], sideZ[k + 1], sideY[k], sideY[k + 1]);
+    }
+    float xClamped = clamp(v@P.x, frontX[0], frontX[-1]);
+    float lineFromFront = frontY[0];
+    for (int k = 0; k + 1 < len(frontX); k++) {
+        if (xClamped >= frontX[k] && xClamped <= frontX[k + 1])
+            lineFromFront = fit(xClamped, frontX[k], frontX[k + 1], frontY[k], frontY[k + 1]);
+    }
+    // at the front of the snout the line comes from the front view; at the side, from the side view
+    float frontShare = smooth(sideZ[-1] - 0.01, sideZ[-1] + 0.01, v@P.z);
+    f@mouthLine = lerp(lineFromSide, lineFromFront, frontShare);
+    float halfBlend = ch("transition") / 2 + ch("widenBack") * max(0, sideZ[0] - v@P.z);
+    float weightFromLine = 1 - smooth(f@mouthLine - halfBlend, f@mouthLine + halfBlend, v@P.y);
+
+    // jaw outline seen from the side: distance to the closest segment and which side of it the point is on
+    vector2 sidePoint = set(v@P.z, v@P.y);
+    float distanceToOutline = 1e9;
+    int insideOutline = 0;
+    for (int k = 0; k + 3 < len(outlinePairs); k += 2) {
+        vector2 segmentStart = set(atof(outlinePairs[k]), atof(outlinePairs[k + 1]));
+        vector2 segmentEnd = set(atof(outlinePairs[k + 2]), atof(outlinePairs[k + 3]));
+        vector2 segment = segmentEnd - segmentStart;
+        float along = clamp(dot(sidePoint - segmentStart, segment) / dot(segment, segment), 0, 1);
+        float distanceToSegment = length(sidePoint - (segmentStart + along * segment));
+        if (distanceToSegment < distanceToOutline) {
+            distanceToOutline = distanceToSegment;
+            // ramus going down and lower edge going forward: inside is on the left (front of the ramus, above the edge)
+            vector2 fromStart = sidePoint - segmentStart;
+            insideOutline = segment.x * fromStart.y - segment.y * fromStart.x > 0;
+        }
+    }
+    f@jawDistance = insideOutline ? 0 : distanceToOutline;
+    float weightFromOutline = 1 - smooth(0, ch("falloff"), f@jawDistance);
+    f@jawWeight = min(weightFromLine, weightFromOutline);
+}

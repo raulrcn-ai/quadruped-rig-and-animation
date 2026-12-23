@@ -1,0 +1,7 @@
+{
+ "name": "animal",
+ "mesh": "geo/mesh.bgeo.sc",
+ "joints": "joints.txt",
+ "H": 0.50,
+ "plantigrade": []
+}

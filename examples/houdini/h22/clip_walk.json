@@ -1,0 +1,70 @@
+{
+ "_": "Structure only: cycle, keys, speed, frames and events are placeholders. Read them from your own reference.",
+ "paw_test": "paw_test.json",
+ "paw_test_result": "paw_test/paw_test.json",
+ "fps": 24,
+ "cycle": 16,
+ "keys": [1, 3, 4, 6, 8, 9, 11, 12, 14, 16],
+ "speed": 0.02,
+ "reference": {"marks": "../video/keypose_marks.json", "rest_px": "../video/camera.json", "first": 1, "cycle": 32, "facing": "left", "near": "L", "video": "../video/walk.mp4", "mm_per_px": 1.0},
+ "events": {
+  "front": {"touch": 20, "heel_up": 4, "tip_off": 8, "lift": 10},
+  "hind": {"touch": 5, "heel_up": 20, "tip_off": 25, "lift": 27}
+ },
+ "paw_yaw": {"front": 4, "hind": 6},
+ "surge": {
+  "channel": "C_cog_ctrl_tz",
+  "marks": ["spine.withers", "spine.croup"]
+ },
+ "sway": {
+  "pelvis": {"roll": "C_pelvis_ctrl_rz", "yaw": "C_pelvis_ctrl_ry", "pitch": "C_pelvis_ctrl_rx", "pitch_joint": "tail0", "roll_deg": 6, "yaw_deg": 5.45, "pitch_deg": 3.2},
+  "chest": {"roll": "C_chest_ctrl_rz", "yaw": "C_chest_ctrl_ry", "roll_deg": 4, "yaw_deg": 4.77},
+  "side": {"channel": "C_cog_ctrl_tx", "mm": 3},
+  "follow": [
+   {"channel": "C_head_ctrl_ry", "of": "C_chest_ctrl_ry", "gain": -0.8},
+   {"channel": "C_head_ctrl_rz", "of": "C_chest_ctrl_rz", "gain": -1.0}
+  ]
+ },
+ "fits": [
+  {
+   "channels": {
+    "C_cog_ctrl_ty": [-30, 30],
+    "C_cog_ctrl_rx": [-10, 10],
+    "C_spineMid_ctrl_rz": [-10, 10]
+   },
+   "heights": {"chest": "spine.withers", "spine2": "spine.midback", "pelvis": "spine.croup"}
+  },
+  {
+   "channels": {
+    "C_neckRoot_ctrl_rz+C_neckMid_ctrl_rz": [-15, 15],
+    "C_head_ctrl_rx": [-20, 20]
+   },
+   "heights": {"head": "0.75*chest"},
+   "angles": {"head>head_end": "head.poll>head.nose"}
+  },
+  {
+   "side": "L",
+   "channels": {
+    "L_ear1_ry": [-30, 30]
+   },
+   "angles": {"L_ear1>L_ear_end": "L_ear.ear1>L_ear.ear_end"}
+  },
+  {
+   "side": "R",
+   "channels": {
+    "R_ear1_ry": [-30, 30]
+   },
+   "angles": {"R_ear1>R_ear_end": "L_ear.ear1>L_ear.ear_end"}
+  }
+ ],
+ "chains": [
+  {
+   "joints": ["tail0", "tail1", "tail2", "tail3", "tail4", "tail5", "tail6", "tail_end"],
+   "marks": ["tail.tail0", "tail.tail1", "tail.tail2", "tail.tail3", "tail.tail4", "tail.tail5", "tail.tail6", "tail.tail_end"],
+   "channel": "{}_rz", "wave": {"up_deg": [2, 7], "side_deg": [5, 18], "lag": 1.57},
+   "limits": [-50, 50]
+  }
+ ],
+ "report": ["pelvis", "chest", "head", "tail_end"],
+ "switches": {"L_frontleg_ikfk_x": 0, "R_frontleg_ikfk_x": 0, "L_hindleg_ikfk_x": 0, "R_hindleg_ikfk_x": 0}
+}

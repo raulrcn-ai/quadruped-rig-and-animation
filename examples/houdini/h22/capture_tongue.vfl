@@ -1,0 +1,77 @@
+// ---- Example from the quadruped-rig-and-animation skill (examples/houdini/h22) ----
+// Written for Houdini 22.0.466.
+// Workflow step: 7 (Face). Does: tongue weight: the piece follows only the chain tongue1..N in ramps; the rest of the weight of these joints goes to the jaw.
+// Where it goes: Attribute Wrangle on points, after the nose; input 2 = skeleton.
+// Change for a new character: chain tongue1..N and the parm tonguePiece (name of the tongue piece; AI generators may give it a wrong name, such as a gum name).
+// Index of the examples: examples/houdini/h22/README.md. The original comment follows.
+// ----
+// Tongue weight: the tongue piece ("tonguePiece", tongue piece; check its name, the piece-splitting step of an AI
+// mesh may have named it as a gum) follows only the chain tongue1..N, in ramps along the length (z):
+// each joint is 1 at its z and 0 at the z of the neighbors; before tongue1 everything belongs to tongue1 and after the last one everything belongs to the
+// last one (the tip curls with it). Runs on Points, on the unpacked capture attributes, after the nose; input 2 =
+// skeleton. Outside the piece, the weight the automatic capture gave to the tongue joints goes to the jaw.
+
+string paths[] = detail(0, "boneCapture_pCaptPath");
+int howMany = 0;
+while (nametopoint(1, sprintf("tongue%d", howMany + 1)) >= 0) howMany++;
+int tongueIndex[] = {};
+resize(tongueIndex, howMany);
+int jawIndex = -1;
+int tipIndex = -1;
+foreach (int index_; string path; paths) {
+    string joint = re_replace(".*/", "", path);
+    if (joint == "jaw") jawIndex = index_;
+    if (joint == "tongue_end") tipIndex = index_;
+    for (int number = 1; number <= howMany; number++) {
+        if (joint == sprintf("tongue%d", number)) tongueIndex[number - 1] = index_;
+    }
+}
+
+int indices[] = i[]@boneCapture_index;
+float weights[] = f[]@boneCapture_data;
+string piece = prim(0, "name", pointprims(0, @ptnum)[0]);
+
+if (piece == chs("tonguePiece")) {
+    // the tongue only follows the chain: zero the rest and put in the ramps
+    vector position[];
+    for (int number = 0; number < howMany; number++) {
+        vector jointPosition = point(1, "P", nametopoint(1, sprintf("tongue%d", number + 1)));
+        append(position, jointPosition);
+    }
+    int last = howMany - 1;
+    float z = @P.z;
+    int newIndices[] = {};
+    float newWeights[] = {};
+    for (int number = 0; number < howMany; number++) {
+        float jointZ = position[number].z;
+        float weight = 0;
+        if (z < jointZ) weight = (number == 0) ? 1.0 : fit(z, position[number - 1].z, jointZ, 0, 1);
+        else weight = (number == last) ? 1.0 : fit(z, jointZ, position[number + 1].z, 1, 0);
+        if (weight > 0) {
+            append(newIndices, tongueIndex[number]);
+            append(newWeights, weight);
+        }
+    }
+    indices = newIndices;
+    weights = newWeights;
+} else {
+    // outside the tongue: what the automatic capture gave to the tongue joints goes to the jaw
+    float removedWeight = 0;
+    foreach (int k; int index_; indices) {
+        if (find(tongueIndex, index_) >= 0 || index_ == tipIndex) {
+            removedWeight += weights[k];
+            weights[k] = 0;
+        }
+    }
+    if (removedWeight > 0) {
+        int onJaw = find(indices, jawIndex);
+        if (onJaw < 0) {
+            append(indices, jawIndex);
+            append(weights, removedWeight);
+        } else {
+            weights[onJaw] += removedWeight;
+        }
+    }
+}
+i[]@boneCapture_index = indices;
+f[]@boneCapture_data = weights;

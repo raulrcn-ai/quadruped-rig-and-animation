@@ -1,0 +1,86 @@
+// ---- Example from the quadruped-rig-and-animation skill (examples/houdini/h22) ----
+// Written for Houdini 22.0.466.
+// Workflow step: 7 (Face). Does: loose pieces (eyes, corneas, teeth, gums, tongue, claws) rigid on a single joint; the eye weight on the skin goes to the head.
+// Where it goes: Attribute Wrangle on points, after Capture Attribute Unpack, on the low and the hi mesh.
+// Change for a new character: the names of the pieces and joints of the dog (case DOG-B); parms dewclawHeight, useJawWeight.
+// Index of the examples: examples/houdini/h22/README.md. The original comment follows.
+// ----
+// Fixes the biharmonic capture of the character after Capture Attribute Unpack. Runs on points.
+// Loose pieces (eyes, corneas, teeth, gums, tongue, claws) stay rigidly attached to a single joint.
+// On the body: the weight the biharmonic capture gave to the eyes moves to the head (parent of the eyes), so the eyelid
+// does not rotate with the eyeball; with "useJawWeight" on, the head/jaw split at the mouth follows the jawWeight
+// computed before (jaw_mouth_weight.vfl) instead of the biharmonic capture.
+string jointPaths[] = detail(0, "boneCapture_pCaptPath");
+int primsOfPoint[] = pointprims(0, @ptnum);
+string pieceName = prim(0, "name", primsOfPoint[0]);
+int useJawWeight = chi("useJawWeight");
+
+string rigidJoint = "";
+if (pieceName == "eye_L" || pieceName == "cornea_L") rigidJoint = "L_eye";
+else if (pieceName == "eye_R" || pieceName == "cornea_R") rigidJoint = "R_eye";
+else if (startswith(pieceName, "nail_")) {
+    // Dewclaw claw (above the ball) on the carpus/hock; toe claws (on the ground) on the ball. Input 1 = skeleton.
+    // Attached to the ball, the dewclaw claw came off the skin when the carpus bent. The closest bone does not work:
+    // the claw of the outer toe is closer to the hock -> ball bone.
+    string side = pieceName[-1:];
+    int isFront = startswith(pieceName, "nail_front_");
+    string upperJoint = side + (isFront ? "_carpus" : "_hock");
+    string ballJoint = side + (isFront ? "_frontball" : "_hindball");
+    int pieceId = prim(0, "pieceId", primsOfPoint[0]);
+    vector pieceCenter = 0;
+    int pointCount = 0;
+    for (int k = 0; ; k++) {
+        int primIndex = findattribval(0, "prim", "pieceId", pieceId, k);
+        if (primIndex < 0) break;
+        foreach (int piecePoint; primpoints(0, primIndex)) {
+            pieceCenter += point(0, "P", piecePoint);
+            pointCount++;
+        }
+    }
+    pieceCenter /= max(1, pointCount);
+    vector ballPosition = point(1, "P", findattribval(1, "point", "name", ballJoint));
+    float dewclawHeight = chf("dewclawHeight");   // above the ball, in meters
+    rigidJoint = pieceCenter.y > ballPosition.y + dewclawHeight ? upperJoint : ballJoint;
+}
+else if (pieceName != "body") rigidJoint = f@jawWeight > 0.5 ? "jaw" : "head";
+
+if (rigidJoint != "") {
+    int rigidIndex = find(jointPaths, rigidJoint);
+    i[]@boneCapture_index = array(rigidIndex);
+    f[]@boneCapture_data = array(1.0);
+} else {
+    int headIndex = find(jointPaths, "head");
+    int jawIndex = find(jointPaths, "jaw");
+    int oldIndices[] = i[]@boneCapture_index;
+    float oldWeights[] = f[]@boneCapture_data;
+    int newIndices[] = {};
+    float newWeights[] = {};
+    float headWeight = 0;
+    float jawWeightFromCapture = 0;
+    for (int k = 0; k < len(oldIndices); k++) {
+        int jointIndex = oldIndices[k];
+        if (jointIndex < 0) continue;
+        string jointName = jointPaths[jointIndex];
+        if (jointIndex == headIndex || startswith(jointName, "L_eye") || startswith(jointName, "R_eye")) {
+            headWeight += oldWeights[k];
+        } else if (jointIndex == jawIndex) {
+            jawWeightFromCapture += oldWeights[k];
+        } else {
+            append(newIndices, jointIndex);
+            append(newWeights, oldWeights[k]);
+        }
+    }
+    if (useJawWeight && f@jawWeight > 0) {
+        float headAndJaw = headWeight + jawWeightFromCapture;
+        jawWeightFromCapture = headAndJaw * f@jawWeight;
+        headWeight = headAndJaw - jawWeightFromCapture;
+    }
+    if (headWeight > 0) { append(newIndices, headIndex); append(newWeights, headWeight); }
+    if (jawWeightFromCapture > 0) { append(newIndices, jawIndex); append(newWeights, jawWeightFromCapture); }
+    float totalWeight = sum(newWeights);
+    if (totalWeight > 0) {
+        for (int k = 0; k < len(newWeights); k++) newWeights[k] /= totalWeight;
+    }
+    i[]@boneCapture_index = newIndices;
+    f[]@boneCapture_data = newWeights;
+}

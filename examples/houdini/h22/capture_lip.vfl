@@ -1,0 +1,142 @@
+// ---- Example from the quadruped-rig-and-animation skill (examples/houdini/h22) ----
+// Written for Houdini 22.0.466.
+// Workflow step: 7 (Face). Does: weight of the upper lip controls (upperLip1..N) by region: ramps along the mouth, full up to the edge, only above the mouth line.
+// Where it goes: Attribute Wrangle on points, on the unpacked capture attributes (captureattribunpack); input 2 = skeleton.
+// Change for a new character: joints L/R_upperLip1..N; parms zeroHeight, backZero, frontZero, mouthTransition and sideLine (z y pairs measured by mouth_gap.py).
+// Index of the examples: examples/houdini/h22/README.md. The original comment follows.
+// ----
+// Weight of the upper lip controls (L/R_upperLip1..N, from back to front; N comes from the skeleton, for example 4).
+// Goal: move only the upper lip, along the mouth, up to the edge of the lip. Runs on Points, on the unpacked capture
+// attributes (captureattribunpack); input 2 = skeleton. The rest of the skin is the automatic one (Biharmonic Embed).
+//
+// On the upper skin of each side (not a piece, above the mouth line seen from the side "sideLine"; the jaw weight does not
+// work to separate: the automatic capture gives more than 50% jaw to the edge of the upper lip at the front):
+//   - along the mouth (z), ramps between the joints of the side: joint 1 is 1 at its z and 0 at the z of joint 2, and so on;
+//     behind joint 1 the weight fades out at "backZero", in front of the last one it fades out at "frontZero";
+//   - in height, full weight from the line of the joints down to the edge of the lip; above the line it fades out at "zeroHeight";
+//   - below the mouth line it fades out at "mouthTransition"; near the middle of the snout (|x| from 1.2 cm to 0.5 cm) it also fades out;
+//   - the lip weight replaces the automatic one in the same proportion (the other joints are scaled by what is left).
+// Outside this region (pieces, lower lip, middle), the weight the automatic capture gave to the lip joints goes to the head.
+
+float backZero = chf("backZero");
+float frontZero = chf("frontZero");
+float zeroHeight = chf("zeroHeight");
+
+// how many lip joints there are on each side
+int howMany = 0;
+while (nametopoint(1, sprintf("L_upperLip%d", howMany + 1)) >= 0) howMany++;
+
+string paths[] = detail(0, "boneCapture_pCaptPath");
+int headIndex = -1;
+int lipIndex[] = {};      // [L1..LN, R1..RN]
+resize(lipIndex, 2 * howMany);
+foreach (int index_; string path; paths) {
+    string joint = re_replace(".*/", "", path);
+    if (joint == "head") headIndex = index_;
+    for (int number = 1; number <= howMany; number++) {
+        if (joint == sprintf("L_upperLip%d", number)) lipIndex[number - 1] = index_;
+        if (joint == sprintf("R_upperLip%d", number)) lipIndex[howMany + number - 1] = index_;
+    }
+}
+
+int indices[] = i[]@boneCapture_index;
+float weights[] = f[]@boneCapture_data;
+string piece = prim(0, "name", pointprims(0, @ptnum)[0]);
+
+// height of the mouth line (side view) at the z of the point; before the corner and after the front, the first and the last value
+string linePairs[] = split(chs("sideLine"));
+float lineZ[] = {};
+float lineY[] = {};
+for (int k = 0; k + 1 < len(linePairs); k += 2) {
+    append(lineZ, atof(linePairs[k]));
+    append(lineY, atof(linePairs[k + 1]));
+}
+float mouthHeight = lineY[0];
+if (@P.z >= lineZ[len(lineZ) - 1]) mouthHeight = lineY[len(lineY) - 1];
+else {
+    for (int k = 0; k + 1 < len(lineZ); k++) {
+        if (@P.z >= lineZ[k] && @P.z < lineZ[k + 1]) mouthHeight = fit(@P.z, lineZ[k], lineZ[k + 1], lineY[k], lineY[k + 1]);
+    }
+}
+// 1 on the line and above, 0 at "mouthTransition" below it (no hard cut near the corner, where the lips touch)
+float aboveMouth = smooth(-chf("mouthTransition"), 0, @P.y - mouthHeight);
+// fades out near the middle of the snout, where the two sides meet
+float offMidline = smooth(0.005, 0.012, abs(@P.x));
+
+// 1. removes the automatic weight from the lip joints (it goes to the head)
+float removedWeight = 0;
+foreach (int k; int index_; indices) {
+    if (find(lipIndex, index_) >= 0) {
+        removedWeight += weights[k];
+        weights[k] = 0;
+    }
+}
+if (removedWeight > 0) {
+    int onHead = find(indices, headIndex);
+    if (onHead < 0) {
+        append(indices, headIndex);
+        append(weights, 0);
+        onHead = len(indices) - 1;
+    }
+    weights[onHead] += removedWeight;
+}
+
+// outside the ear: a hanging ear tip can fall inside the lip region and take lip weight (up to 32% of upperLip1),
+// and then it does not follow the ear. A point the automatic capture gave to the ear (joints [LR]_ear*) gets no lip weight.
+float earWeight = 0;
+foreach (int k; int index_; indices) {
+    if (match("[LR]_ear*", re_replace(".*/", "", paths[index_]))) earWeight += weights[k];
+}
+float outsideEar = 1.0 - smooth(0.05, 0.3, earWeight);
+
+// 2. lip weight by region, on the side of the point
+float lipWeight[] = {};
+resize(lipWeight, howMany);
+int isRight = @P.x < 0;
+if (piece == "body" && aboveMouth > 0 && offMidline > 0) {
+    vector position[];
+    for (int number = 0; number < howMany; number++) {
+        string joint = sprintf("%s_upperLip%d", isRight ? "R" : "L", number + 1);
+        vector jointPosition = point(1, "P", nametopoint(1, joint));
+        append(position, jointPosition);
+    }
+    float z = @P.z;
+    int last = howMany - 1;
+    // height of the line of the joints at the z of the point (interpolated between the neighbors)
+    float lineHeight = (z >= position[last].z) ? position[last].y : position[0].y;
+    for (int number = 0; number < last; number++) {
+        if (z >= position[number].z && z < position[number + 1].z)
+            lineHeight = fit(z, position[number].z, position[number + 1].z, position[number].y, position[number + 1].y);
+    }
+    float atHeight = 1.0 - smooth(0, zeroHeight, @P.y - lineHeight);
+    // ramps along the mouth
+    for (int number = 0; number < howMany; number++) {
+        float jointZ = position[number].z;
+        float weight = 0;
+        if (z < jointZ) {
+            weight = (number == 0) ? 1.0 - smooth(0, backZero, jointZ - z) : fit(z, position[number - 1].z, jointZ, 0, 1);
+        } else {
+            weight = (number == last) ? 1.0 - smooth(0, frontZero, z - jointZ) : fit(z, jointZ, position[number + 1].z, 1, 0);
+        }
+        lipWeight[number] = weight * atHeight * aboveMouth * offMidline * outsideEar;
+    }
+}
+
+float lipTotal = sum(lipWeight);
+if (lipTotal > 0) {
+    for (int k = 0; k < len(weights); k++) weights[k] *= (1.0 - lipTotal);
+    for (int number = 0; number < howMany; number++) {
+        if (lipWeight[number] <= 0) continue;
+        int jointIndex = lipIndex[number + (isRight ? howMany : 0)];
+        int inList = find(indices, jointIndex);
+        if (inList < 0) {
+            append(indices, jointIndex);
+            append(weights, lipWeight[number]);
+        } else {
+            weights[inList] += lipWeight[number];
+        }
+    }
+}
+f@lipWeight = lipTotal;
+i[]@boneCapture_index = indices;
+f[]@boneCapture_data = weights;

@@ -1,0 +1,163 @@
+// ---- Example from the quadruped-rig-and-animation skill (examples/houdini/h22) ----
+// Written for Houdini 22.0.466.
+// Workflow step: 7 (Face). Does: eyelid weights from the eyeball center: elevation of the point, upper and lower bands, corners.
+// Where it goes: Attribute Wrangle on points, after the lip; input 2 = skeleton; input 3 = shape with the edge of each eye (detail upperEdge_L/R, lowerEdge_L/R, hasEye_L/R).
+// Change for a new character: joints L/R_lidUpper and _lidLower; the 10 radius, angle and band parms listed at the top of the code.
+// Index of the examples: examples/houdini/h22/README.md. The original comment follows.
+// ----
+// Eyelid weights (L/R_lidUpper and L/R_lidLower). Runs on Points, on the unpacked capture attributes
+// (captureattribunpack), after the lip. Input 2 = skeleton; input 3 = final shape with the edge of each eye
+// (cap_*_eyelid_edge: same point order, detail upperEdge_L/R, lowerEdge_L/R, hasEye_L/R).
+// First version: full weight on the whole eyelid up to "fullRadius" and fading with distance; the eyelid came down as a
+// block, sank in, and the closing line was crooked.
+// Current version (fixes the jagged line and the hole at the inner corner):
+//   - the pivot of the eyelids is the eyeball center and the rotation only changes the "elevation" of the point (angle around the
+//     lateral axis); the position of each point is measured on the final shape (sculpt + EYE_ADJUST), through input 3;
+//   - in each lateral slice of the eye the upper edge and the lower edge meet on a line at "closeLower/(closeUpper +
+//     closeLower)" of the opening, from bottom to top: with the upper one at "closeUpper" degrees and the lower one at "closeLower",
+//     the edge lands exactly on that line (edge weight = opening / (closeUpper + closeLower));
+//   - above the upper edge the weight decreases linearly to zero at "upperBand" degrees (the skin stretches evenly up to
+//     the brow); below the lower one, down to "lowerBand";
+//   - between the edge and the meeting line (inner fold and skin beyond the corners) the point goes up to the line and stops;
+//   - "overlap": in the middle of the eye the edges pass each other by a few degrees (squeeze), fading at the corners;
+//   - at the corners the opening goes to zero and the weight fades by itself; beyond the corner, it fades over "extraCorner" degrees;
+//   - "fullRadius"/"zeroRadius" (distance to the center, final shape) and "fullAngle"/"zeroAngle" (from the gaze) only limit the
+//     region; the eyelid weight replaces the automatic one in the same proportion.
+// The eyeball and the cornea do not follow the eyelids. The weight the automatic capture gave to the eyelid joints goes to the head.
+
+float closeUpper = chf("closeUpper");
+float closeLower = chf("closeLower");
+float upperBand = chf("upperBand");
+float lowerBand = chf("lowerBand");
+float extraCorner = chf("extraCorner");
+float overlap = chf("overlap");
+float fullRadius = chf("fullRadius");
+float zeroRadius = chf("zeroRadius");
+float fullAngle = chf("fullAngle");
+float zeroAngle = chf("zeroAngle");
+
+string paths[] = detail(0, "boneCapture_pCaptPath");
+int headIndex = -1;
+int eyelidIndex[] = {-1, -1, -1, -1};   // L upper, L lower, R upper, R lower
+foreach (int index_; string path; paths) {
+    string joint = re_replace(".*/", "", path);
+    if (joint == "head") headIndex = index_;
+    if (joint == "L_lidUpper") eyelidIndex[0] = index_;
+    if (joint == "L_lidLower") eyelidIndex[1] = index_;
+    if (joint == "R_lidUpper") eyelidIndex[2] = index_;
+    if (joint == "R_lidLower") eyelidIndex[3] = index_;
+}
+
+int indices[] = i[]@boneCapture_index;
+float weights[] = f[]@boneCapture_data;
+string piece = prim(0, "name", pointprims(0, @ptnum)[0]);
+
+// 1. removes the automatic weight from the eyelid joints (it goes to the head)
+float removedWeight = 0;
+foreach (int k; int index_; indices) {
+    if (find(eyelidIndex, index_) >= 0) {
+        removedWeight += weights[k];
+        weights[k] = 0;
+    }
+}
+if (removedWeight > 0) {
+    int onHead = find(indices, headIndex);
+    if (onHead < 0) {
+        append(indices, headIndex);
+        append(weights, 0);
+        onHead = len(indices) - 1;
+    }
+    weights[onHead] += removedWeight;
+}
+
+// 2. eyelid weight by the measured edge, on the eye of the point's side
+float upperWeight = 0;
+float lowerWeight = 0;
+int isRight = @P.x < 0;
+if (piece == "body") {
+    string side = isRight ? "R" : "L";
+    vector center = point(1, "P", nametopoint(1, side + "_eye"));
+    vector tip = point(1, "P", nametopoint(1, side + "_eye_end"));
+    vector gaze = normalize(tip - center);
+    vector upper = {0, 1, 0};
+    upper = normalize(upper - dot(upper, gaze) * gaze);
+    vector sideAxis = cross(gaze, upper);
+
+    vector toPoint = point(2, "P", @ptnum) - center;
+    float distanceToCenter = length(toPoint);
+    vector direction = toPoint / max(distanceToCenter, 1e-6);
+    float lateral = degrees(asin(clamp(dot(direction, sideAxis), -1, 1)));
+    float elevation = degrees(atan2(dot(direction, upper), dot(direction, gaze)));
+    float gazeAngle = degrees(acos(clamp(dot(direction, gaze), -1, 1)));
+
+    // edge at the lateral slice of the point (between the slices with an eye; beyond them, the corner slice)
+    float upperEdge[] = detail(2, "upperEdge_" + side);
+    float lowerEdge[] = detail(2, "lowerEdge_" + side);
+    int hasEye[] = detail(2, "hasEye_" + side);
+    float sideStep = detail(2, "edgeSideStep");
+    int first = -1;
+    int last = -1;
+    foreach (int i; int has; hasEye) {
+        if (!has) continue;
+        if (first < 0) first = i;
+        last = i;
+    }
+    if (first >= 0) {
+        float band = (lateral + 90.0) / sideStep;
+        float outsideCorner = max(max(first - band, band - last), 0) * sideStep;
+        band = clamp(band, first, last);
+        int before = int(floor(band));
+        int after = min(before + 1, last);
+        float blended = band - before;
+        float upperHere = lerp(upperEdge[before], upperEdge[after], blended);
+        float lowerHere = lerp(lowerEdge[before], lowerEdge[after], blended);
+        float opening = max(upperHere - lowerHere, 0);
+        float meeting = lowerHere + opening * closeLower / (closeUpper + closeLower);
+
+        float region = (1.0 - smooth(0, extraCorner, outsideCorner))
+                     * (1.0 - smooth(fullRadius, zeroRadius, distanceToCenter))
+                     * (1.0 - smooth(fullAngle, zeroAngle, gazeAngle));
+        // squeeze: the edges pass each other by "overlap" degrees in the middle of the eye (a sparse mesh leaves a gap between
+        // the points if they only touch); it fades at the corners, where the opening goes to zero
+        float squeeze = overlap * min(opening / 10.0, 1.0);
+        float upperTarget = meeting - squeeze * 0.5;
+        float lowerTarget = meeting + squeeze * 0.5;
+        if (elevation >= meeting) {
+            // up to the edge: the point reaches the target; above it, it decreases until "upperBand"
+            float aboveEdge = max(elevation - upperHere, 0);
+            upperWeight = min((min(elevation, upperHere) - upperTarget) / closeUpper, 1.0)
+                     * max(1.0 - aboveEdge / upperBand, 0) * region;
+        } else {
+            float belowEdge = max(lowerHere - elevation, 0);
+            lowerWeight = min((lowerTarget - max(elevation, lowerHere)) / closeLower, 1.0)
+                      * max(1.0 - belowEdge / lowerBand, 0) * region;
+        }
+        f@eyelidMeeting = meeting;
+    }
+    f@eyelidElevation = elevation;
+    f@eyelidSide = lateral;
+    f@eyelidAngle = gazeAngle;
+}
+
+float eyelidTotal = upperWeight + lowerWeight;
+if (eyelidTotal > 0) {
+    for (int k = 0; k < len(weights); k++) weights[k] *= (1.0 - eyelidTotal);
+    int base = isRight ? 2 : 0;
+    float weightOf[] = array(upperWeight, lowerWeight);
+    for (int which = 0; which < 2; which++) {
+        if (weightOf[which] <= 0) continue;
+        int jointIndex = eyelidIndex[base + which];
+        int inList = find(indices, jointIndex);
+        if (inList < 0) {
+            append(indices, jointIndex);
+            append(weights, weightOf[which]);
+        } else {
+            weights[inList] += weightOf[which];
+        }
+    }
+}
+f@eyelidWeight = eyelidTotal;
+f@upperLidWeight = upperWeight;
+f@lowerLidWeight = lowerWeight;
+i[]@boneCapture_index = indices;
+f[]@boneCapture_data = weights;
