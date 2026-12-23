@@ -1,4 +1,4 @@
-# Blocking (key poses) by script, from a video, a photo or a description
+# Blocking (key poses) by script, from a reference video
 
 The reference gives the timing, the intent and the **angle of each bone**. Silhouette, pixels and proportions do not transfer: the source has another lens, size and body. Where a bone is marked with high certainty, its angle is the target. Where it cannot be read, the pose is built from anatomy.
 

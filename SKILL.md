@@ -1,11 +1,13 @@
 ---
 name: quadruped-rig-and-animation
-description: "Quadruped and creature rigging and scripted animation in Houdini (KineFX, APEX) or Blender (armature, bones): four-legged animals with paws or hooves, animals that also stand up, tentacles, tails, animal faces. Not for humanoids. Covers checking the model's anatomy, placing and orienting joints or bones from the mesh (roll), skin and weights (capture, skinning, weight paint), IK/FK with a pose-preserving switch, controls and limits, testing the rig by script, blocking key poses from video or images, polish and export. Use it whenever the conversation involves a rig, skeleton, joints, bones, armature, skinning, bonedeform, KineFX, APEX, autorig, IK constraints, animation controls, blocking, key poses or animating an animal or creature in Houdini or Blender, even without the word 'rig' (for example 'get this horse ready to animate', 'the shoulder deforms badly', 'the hock bends the wrong way', 'make the walk from this video')."
+description: "Quadruped and creature rigging and scripted animation in Houdini (KineFX, APEX) or Blender (armature, bones): four-legged animals with paws or hooves, animals that also stand up, tentacles, tails, animal faces. Not for humanoids. Covers checking the model's anatomy, placing and orienting joints or bones from the mesh (roll), skin and weights (capture, skinning, weight paint), IK/FK with a pose-preserving switch, controls and limits, testing the rig by script, blocking key poses from a reference video (it does not invent motion), polish and export. Use it whenever the conversation involves a rig, skeleton, joints, bones, armature, skinning, bonedeform, KineFX, APEX, autorig, IK constraints, animation controls, blocking, key poses or animating an animal or creature in Houdini or Blender, even without the word 'rig' (for example 'get this horse ready to animate', 'the shoulder deforms badly', 'the hock bends the wrong way', 'make the walk from this video')."
 ---
 
 # Quadruped and creature rig and animation (Houdini and Blender)
 
 A guide to building a rig for a four-legged animal or a creature, from the model to a finished rig, and animating on top of it. **Humanoids are out of scope:** see "Body type: where to start". What matters most is that the joints are in the right place, the paws and feet fold and touch as the real animal's, and the motion reads. The rigs this skill was built on are recorded as evidence in `references/cases.md` (by body type, size and program version). They are not the mold for every rig.
+
+**The animation needs a reference video of the action.** The rig does not. When the user asks for an animation and gives no video, say so in the first answer, before any work: the motion is read from a video, not invented. Then offer the two ways: a video they have (filmed: not tested yet, say so), or one generated from a print of the rig (`references/method/generated-reference.md`), which needs a generator of their choice and may cost money. Never key a step cycle from memory and present it as finished.
 
 ## How to talk about the rules
 
@@ -117,10 +119,10 @@ Each rule is detailed in one place only, pointed to next to it.
    - Controls that translate use world axes (a hand in IK takes the wrist's: `method/limits-and-twist.md`, section 7). The reach limit is the exact sphere.
    - Tail in FK. Colors: left blue, right red, center yellow; FK lighter than IK.
    - The zero and the rotation order of each control: the defaults of `method/limits-and-twist.md`, section 6. Ask only if the user animates by hand in the graph editor.
-9. **Generators and services are the user's choice.** The skill needs none: a filmed or drawn reference and a model made or bought anywhere work as well. When a step would use an AI generator (concept image, 3D model, reference video):
+9. **Generators and services are the user's choice.** The model can come from anywhere. The animation needs a reference video, and the way that was tested is a generated one; filmed video is still to be tested. When a step would use an AI generator (concept image, 3D model, reference video):
    - ask which one the user has or prefers. Never present one as the default. A connected MCP server is not a choice: say it is there and ask;
    - if they have none and want one, search the web for the options of today and show two to four, with at least one that runs on their own machine if it exists: what the step needs (`method/generated-model.md`, section 4; `method/generated-reference.md`, section 8), price, license of the result, what happens to uploaded files. The user decides and opens the account;
-   - every paid generation is shown with its price and waits for the ok, unless the user set a cap. Autonomous mode with no generator chosen: go on without one.
+   - every paid generation is shown with its price and waits for the ok, unless the user set a cap. Autonomous mode with no generator chosen: go on without one. With no video either, finish the rig and stop before the animation.
 
 ## Workflow
 

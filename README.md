@@ -2,6 +2,18 @@
 
 An AI agent skill for rigging and scripted animation of **four-legged animals and creatures** in **Houdini** (KineFX, APEX) and **Blender** (armature, bones). It covers paws and hooves, animals that also stand up on two legs, tentacles, tails and animal faces.
 
+> **The animation comes from a reference video. The skill does not invent motion.** The rig needs no video; the animation does: you bring a video of the animal doing the action, and Claude reads the angles, the timing and the footfalls from it.
+>
+> **If the video is AI-generated, any clip will not do.** The way that was tested:
+> 1. build the rig first;
+> 2. take a picture of your own rigged model: side view, still camera, one color per leg (Houdini has a script for it; in Blender, Claude writes it);
+> 3. use that picture as the first and last frame of the generation;
+> 4. check the video before animating: some come out unusable, so plan for more than one try.
+>
+> The video generator is yours to choose and is not included. It may cost money.
+>
+> **Filmed video** may work, but no test with one is on record. A clear side view with all four paws visible is the closest to what was tested.
+
 **Not for humanoids:** only pieces of a humanoid rig were tried, never a whole one with an animation. Wings, snakes and insects have research notes and no tested rig.
 
 **Only tested in Claude** (Claude Code), with Opus 5.5 and Opus 5.6. The skill is Markdown and scripts, so another agent or model may be able to use it, but nobody has tried: the text below says Claude because that is where it was tested.
@@ -13,7 +25,7 @@ It walks Claude through the whole path. By default the rig is built in one go an
 3. skeleton, joint orientation, skin and weights;
 4. FK, IK/FK switches that keep the pose, full reverse foot, spaces, controls and limits;
 5. testing the rig by script (every control, every phase of the step on each paw);
-6. blocking key poses from video or images, polish and export.
+6. blocking key poses from the reference video, polish and export.
 
 ## Install
 
@@ -34,7 +46,8 @@ Then start a new Claude Code session. The skill loads by itself when you talk ab
 
 - An AI agent that reads skills and runs scripts. Only Claude Code was tested, with Opus 5.5 and 5.6.
 - To let Claude drive the program live: an MCP server for Houdini or for Blender. Without one, Claude can still write the scripts for you to run.
-- **No AI generator is required, included or recommended.** If you want a generated model or reference video, Claude asks which service you use, or researches the current options with you. A filmed reference and a model from any source work too.
+- To animate: a reference video of the action (see the box at the top).
+- **No AI generator is included or recommended.** If you want a generated model or reference video, Claude asks which service you use, or researches the current options with you, and shows the price before each generation. The model can come from any source.
 - Python 3 with `pip install numpy pillow opencv-python matplotlib`, and `ffmpeg` on the PATH for the movies.
 - `hython` (Houdini) or `blender` on the PATH, or give Claude the full path.
 
